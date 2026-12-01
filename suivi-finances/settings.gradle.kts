@@ -22,10 +22,10 @@ dependencyResolutionManagement {
 
 rootProject.name = "suivi-finances"
 
-include(":core")
-
 // Le module Android a besoin du dépôt Maven de Google : on ne l'inclut qu'en CI
 // ou quand on le demande explicitement (-PwithApp).
-if (System.getenv("CI") != null || providers.gradleProperty("withApp").isPresent) {
-    include(":app")
-}
+val withApp = System.getenv("CI") != null || providers.gradleProperty("withApp").isPresent
+rootProject.buildFileName = if (withApp) "build.app.gradle.kts" else "build.core.gradle.kts"
+
+include(":core")
+if (withApp) include(":app")
