@@ -22,6 +22,13 @@ interface LocalStore {
 
 enum class SyncStatus { SYNCED, PENDING, ERROR }
 
+/** Erreur > en attente (modifications non envoyées, ou jamais synchronisé) > synchronisé. */
+fun StoredState.syncStatus(): SyncStatus = when {
+    lastError != null -> SyncStatus.ERROR
+    dirty || lastSyncAt == null -> SyncStatus.PENDING
+    else -> SyncStatus.SYNCED
+}
+
 /** Catégories proposées au premier lancement : identifiants fixes et date d'epoch pour ne jamais créer de doublons entre appareils. */
 val DEFAULT_CATEGORIES: List<Category> = listOf(
     "alimentation" to "Alimentation",
@@ -53,13 +60,7 @@ class FinanceRepository(
 
     fun state(): StoredState = synchronized(lock) { current }
 
-    fun status(): SyncStatus = synchronized(lock) {
-        when {
-            current.lastError != null -> SyncStatus.ERROR
-            current.dirty || current.lastSyncAt == null -> SyncStatus.PENDING
-            else -> SyncStatus.SYNCED
-        }
-    }
+    fun status(): SyncStatus = state().syncStatus()
 
     fun addListener(listener: () -> Unit) { listeners.add(listener) }
     fun removeListener(listener: () -> Unit) { listeners.remove(listener) }
