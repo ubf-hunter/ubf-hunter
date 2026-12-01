@@ -1,6 +1,6 @@
 # Suivi des finances personnelles (Android) — Document de conception
 
-Statut : **proposition, en attente d'accord**. Aucun code n'a été écrit.
+Statut : **validé par l'utilisateur, étape 1 implémentée** (voir `suivi-finances/`). Écart par rapport à ce document : le stockage local est un fichier JSON (même format que le fichier distant) et non Room, pour réduire le nombre de pièces non vérifiables hors CI ; le volume de données est faible.
 
 ## 1. But
 Noter dépenses et revenus sur le téléphone, voir où part l'argent, et garder une copie des données dans un fichier JSON d'un dépôt GitHub privé. Tout fonctionne sans réseau ; la synchro se fait quand le réseau est là.
@@ -11,19 +11,19 @@ Noter dépenses et revenus sur le téléphone, voir où part l'argent, et garder
 
 | Option | Pour | Contre |
 |---|---|---|
-| **A. Kotlin + Jetpack Compose (natif)** — *recommandée* | Synchro en arrière-plan fiable (WorkManager : se déclenche au retour du réseau, même app fermée) ; stockage sécurisé du jeton via Android Keystore ; APK léger ; base locale Room éprouvée | Je ne peux pas compiler l'UI Android dans ce conteneur (voir §9) |
+| **A. Kotlin + Jetpack Compose (natif)** — *recommandée* | Synchro en arrière-plan fiable (WorkManager : se déclenche au retour du réseau, même app fermée) ; stockage sécurisé du jeton via Android Keystore ; APK léger ; stockage local en fichier JSON (écriture atomique + copie de secours) | Je ne peux pas compiler l'UI Android dans ce conteneur (voir §9) |
 | B. Flutter | Un seul code, jolie UI | Synchro app fermée via plugin tiers, moins fiable ; APK plus lourd |
 | C. React Native / Capacitor (JS/TS) | Proche de ton profil JS/React | Tâches de fond et Keystore passent par des plugins ; plus de pièces fragiles |
 
 **Choix : A.** Le point 7 (synchro même app fermée) et le point 9 (jeton sécurisé) sont des fonctions natives Android ; le natif est le chemin le plus direct. Android uniquement, donc pas besoin du multiplateforme.
 
-Détails : Kotlin, Jetpack Compose (Material 3), Room (SQLite), WorkManager, OkHttp + kotlinx.serialization, minSdk 26 (Android 8).
+Détails : Kotlin, Jetpack Compose (Material 3), WorkManager, kotlinx.serialization, `HttpURLConnection` (pas de dépendance réseau), minSdk 26 (Android 8).
 
 ## 3. Architecture
 Trois couches. Le cœur est du Kotlin pur, sans Android, donc testable sur n'importe quelle machine.
 
 - `core/` (module JVM pur) : modèles, **fusion**, lecture/écriture JSON, **moteur de synchro** (parle à une interface `RemoteStore`).
-- `app/` (Android) : base Room, implémentation GitHub de `RemoteStore`, WorkManager, écrans Compose, stockage du jeton.
+- `app/` (Android) : fichier d'état local, implémentation GitHub de `RemoteStore`, WorkManager, écrans Compose, stockage du jeton.
 - `.github/workflows/` : tests + construction de l'APK + publication.
 
 ## 4. Modèle de données
